@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
+import { asset } from './assets'
 import { noise } from './glsl'
 import { makeHinge } from './hinge'
 import { phase, pose } from './motion'
@@ -70,8 +71,8 @@ const diamondShader = (uniforms: Record<string, T.IUniform>): T.ShaderMaterial =
 
 export async function createEgg(scene: T.Scene, renderer: T.WebGLRenderer, mobile: boolean) {
   scene.environment = studio(renderer); scene.environmentIntensity = 1
-  const draco = new DRACOLoader().setDecoderPath('/draco/')
-  const model = await new GLTFLoader().setDRACOLoader(draco).loadAsync('/Jade23.glb')
+  const draco = new DRACOLoader().setDecoderPath(asset('draco/'))
+  const model = await new GLTFLoader().setDRACOLoader(draco).loadAsync(asset('Jade23.glb'))
   draco.dispose()
   const root = model.scene, rig = new T.Group()
   rig.scale.setScalar(EGG_SCALE); rig.position.y = EGG_DROP; rig.add(root); scene.add(rig)

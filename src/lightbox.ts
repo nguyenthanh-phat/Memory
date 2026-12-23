@@ -1,3 +1,4 @@
+import { asset } from './assets'
 import { create } from './dom'
 import { library, mediaUrl } from './story'
 
@@ -28,7 +29,7 @@ export function createLightbox(onSound: (videoPlaying: boolean) => void) {
     if (!dialog.open) dialog.showModal()
     if (id === 'night') {
       const movie = create('video', media)
-      Object.assign(movie, { controls: true, playsInline: true, poster: mediaUrl('night', true), src: '/memories/night.mp4' })
+      Object.assign(movie, { controls: true, playsInline: true, poster: mediaUrl('night', true), src: asset('memories/night.mp4') })
       movie.onplay = () => onSound(true)
       movie.onpause = () => { if (movie.isConnected) onSound(false) }
       movie.play().catch(() => { /* the visible controls remain available */ })

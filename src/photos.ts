@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { asset } from './assets'
 import { phase } from './motion'
 import { aspectOf, library, mediaUrl, stations, type MediaId } from './story'
 import { FIRST_MEMORY, type CameraPath } from './timeline'
@@ -68,7 +69,7 @@ export function createPhotos(scene: T.Scene, renderer: T.WebGLRenderer, onError:
   const plane = new T.PlaneGeometry(1, 1), loader = new T.TextureLoader()
   const blank = new T.DataTexture(new Uint8Array([8, 12, 20, 255]), 1, 1); blank.needsUpdate = true
   const video = document.createElement('video')
-  Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'auto', src: '/memories/night.mp4' })
+  Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'auto', src: asset('memories/night.mp4') })
   const film = new T.VideoTexture(video); film.colorSpace = T.SRGBColorSpace
   const gems = ['#0a9a5c', '#c4102f', '#1b3be0', '#ff9d12', '#09a897'].map(hex => new T.Color(hex))
 

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import atlas from './atlas.json'
+import { asset } from './assets'
 import { phase } from './motion'
 import { EGG_SCALE, INNER_SCALE, type Cues } from './timeline'
 import { wallRadius } from './vault'
@@ -33,7 +34,7 @@ export function createSwarm(scene: T.Scene, renderer: T.WebGLRenderer, onError: 
   return {
     async preload(): Promise<void> {
       try {
-        const texture = await new T.TextureLoader().loadAsync('/memories/atlas.webp')
+        const texture = await new T.TextureLoader().loadAsync(asset('memories/atlas.webp'))
         texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 8
         renderer.initTexture(texture); uniforms.map.value = texture
       } catch { onError('Không tải được bộ ảnh cuối.') }

@@ -1,3 +1,5 @@
+import { asset } from './assets'
+
 export type MediaId = number | 'night'
 
 /** The only words on the page. */
@@ -32,4 +34,4 @@ export const aspectOf = (id: MediaId): number => id === 'night' ? .5625 : WIDE_I
 export const library: { id: MediaId; caption: string }[] =
   stations.flatMap(({ name, photos }) => photos.map(id => ({ id, caption: name })))
 export const libraryIndex = (id: MediaId): number => library.findIndex(item => item.id === id)
-export const mediaUrl = (id: MediaId, small = false): string => `/memories/${id}${small ? '-sm' : ''}.webp`
+export const mediaUrl = (id: MediaId, small = false): string => asset(`memories/${id}${small ? '-sm' : ''}.webp`)
