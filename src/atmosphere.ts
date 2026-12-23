@@ -4,17 +4,14 @@ import type { Cues } from './timeline'
 
 // Night sky, out-of-focus city bokeh behind the egg, and drifting gold dust.
 export function createAtmosphere(scene: T.Scene, mobile: boolean) {
-  const sky = { night: { value: 0 }, warm: { value: 0 } }
+  const sky = { warm: { value: 0 } }
   const dome = new T.Mesh(new T.SphereGeometry(1500, 32, 20), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, uniforms: sky,
     vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: /* glsl */`${noise}varying vec3 d;uniform float night,warm;
+    fragmentShader: /* glsl */`${noise}varying vec3 d;uniform float warm;
     void main(){
-     float y=max(0.,d.y);
-     float cloud=noise2(d.xz/(y+.28)*2.2)*.6+noise2(d.xz/(y+.28)*5.)*.4;
-     vec3 city=mix(vec3(.058,.036,.027),vec3(.010,.012,.024),smoothstep(0.,.36,y))*(.55+.8*cloud);
      vec3 room=vec3(.004,.011,.010)+vec3(.012,.042,.034)*exp(-7.*dot(d.xy-vec2(0.,-.02),d.xy-vec2(0.,-.02)));
-     vec3 c=mix(room,city,night)+warm*vec3(.022,.012,.004)*exp(-8.*dot(d.xy,d.xy));
+     vec3 c=room+warm*vec3(.022,.012,.004)*exp(-8.*dot(d.xy,d.xy));
      gl_FragColor=vec4(c+(hash12(gl_FragCoord.xy)-.5)*.004,1.);
     }`,
   }))
@@ -22,7 +19,7 @@ export function createAtmosphere(scene: T.Scene, mobile: boolean) {
 
   const pointer = { time: { value: 0 }, amount: { value: 1 }, pixels: { value: 800 }, dpr: { value: 1 } }
   const palette = ['#2b49ff', '#12b97a', '#7a45ff', '#ff9440', '#ffbe6b', '#46c6ff'].map(hex => new T.Color(hex))
-  const spots = Array.from({ length: mobile ? 46 : 80 }, (_, i) => ({
+  const spots = Array.from({ length: mobile ? 30 : 80 }, (_, i) => ({
     at: [(Math.random() - .5) * 760, -46 + Math.random() ** 2.2 * 210, -330 - Math.random() * 260], color: palette[i % palette.length], size: 16 + Math.random() * 34 }))
   const bokehShape = new T.BufferGeometry()
   bokehShape.setAttribute('position', new T.Float32BufferAttribute(spots.flatMap(spot => spot.at), 3))
@@ -36,7 +33,7 @@ export function createAtmosphere(scene: T.Scene, mobile: boolean) {
   bokeh.renderOrder = -19; bokeh.frustumCulled = false; scene.add(bokeh)
 
   const motes = { time: { value: 0 }, box: { value: 300 }, pixels: pointer.pixels, dpr: pointer.dpr, gain: { value: 1 }, burst: { value: 0 } }
-  const dustShape = new T.BufferGeometry(), total = mobile ? 420 : 900
+  const dustShape = new T.BufferGeometry(), total = mobile ? 260 : 900
   dustShape.setAttribute('position', new T.Float32BufferAttribute(Array.from({ length: total * 3 }, () => Math.random()), 3))
   const dust = new T.Points(dustShape, new T.ShaderMaterial({
     uniforms: motes, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
@@ -56,7 +53,7 @@ export function createAtmosphere(scene: T.Scene, mobile: boolean) {
   return {
     update(cue: Cues, time: number, camera: T.Camera, pixels: number, dpr: number): void {
       dome.position.copy(camera.position); dome.quaternion.identity()
-      sky.night.value = 0; sky.warm.value = cue.shine * (1 - cue.inside)
+      sky.warm.value = cue.shine * (1 - cue.inside)
       pointer.time.value = time; pointer.pixels.value = pixels; pointer.dpr.value = dpr
       pointer.amount.value = 1 - cue.inside; bokeh.visible = cue.inside < .99
       motes.time.value = time; motes.gain.value = .5 + cue.shine * .3 - cue.inside * .35

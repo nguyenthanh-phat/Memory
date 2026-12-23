@@ -6,8 +6,8 @@ const lengths = [1.48, 2.52, 3.4, ...Array(12).fill(.98), 3, 2.8], total = lengt
 const progressOf = stop => lengths.slice(0, stop).reduce((a, b) => a + b, 0) / total
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
 try {
-  for (const [width, height] of [[1440, 810], [390, 844], [844, 390], [820, 1180]]) {
-    const page = await browser.newPage({ viewport: { width, height } }), errors = []
+  for (const [width, height, phone] of [[1440, 810], [390, 844], [844, 390], [820, 1180], [360, 740, true], [412, 915, true]]) {
+    const page = await browser.newPage({ viewport: { width, height }, ...phone && { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } }), errors = []
     page.setDefaultTimeout(15000)
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
@@ -70,6 +70,15 @@ try {
     await page.locator('#sound').click(); assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false')
     await page.locator('#motion').click(); await page.locator('#next').click(); await page.waitForTimeout(400)
 
+    if (phone) {
+      // The address bar slides away: the canvas must not be rebuilt.
+      const size = () => page.evaluate(() => { const c = document.querySelector('#stage'); return `${c.width}x${c.height}` })
+      const steady = await size()
+      await page.setViewportSize({ width, height: height + 56 }); await page.waitForTimeout(300); assert.equal(await size(), steady)
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(300); assert.equal(await size(), steady)
+      await jump(18 - 1); await page.waitForTimeout(500)
+    }
+
     // Frame pacing while travelling through the city.
     await page.locator('#motion').click(); await jump(3)
     const pace = await page.evaluate(async () => {
@@ -81,7 +90,13 @@ try {
       frames.sort((a, b) => a - b); return { median: frames[120], p95: frames[228] }
     })
     assert.deepEqual(errors, [])
-    console.log(`PASS ${width}x${height}  frame ${pace.median.toFixed(1)} ms median, ${pace.p95.toFixed(1)} ms p95`)
+    if (phone) {
+      // Out of graphics memory: the page restarts once, at the lightest level.
+      await Promise.all([page.waitForEvent('load'), page.evaluate(() => { document.querySelector('#stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext() })])
+      await page.locator('#load.done').waitFor({ state: 'attached' })
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.detail), '3')
+    }
+    console.log(`PASS ${width}x${height}${phone ? ' phone' : ''}  frame ${pace.median.toFixed(1)} ms median, ${pace.p95.toFixed(1)} ms p95`)
     await page.close()
   }
 } finally { await browser.close() }

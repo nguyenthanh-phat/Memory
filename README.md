@@ -29,9 +29,14 @@ Trang mở ở http://127.0.0.1:5231/
 | `cathedral.ts`, `lights.ts` | Nhà thờ LED, shader của từng bóng đèn |
 | `city.ts`, `atmosphere.ts` | Bưu điện, xe cộ, mặt đường ướt, bầu trời |
 | `photos.ts`, `swarm.ts` | Ảnh trong cảnh, 33 ảnh treo trên vách và bay ra khỏi trứng |
+| `post.ts` | Hậu kỳ: bản đầy đủ cho máy tính, bản nhẹ cho điện thoại |
 | `music.ts` | Bản "Silent Night" (Gruber, 1818, phạm vi công cộng) tổng hợp trực tiếp |
 | `navigation.ts`, `lightbox.ts` | Tiêu đề, thanh chuyển cảnh, xem ảnh lớn |
 
 ## Kiểm tra
 
 Khi trang đang chạy: `npm test` (cần Chrome). `node tools/wheel.mjs` đo độ mượt khi lăn chuột (thêm `http://127.0.0.1:5231/ low` để đo trên card tích hợp). `npm run build` kiểm tra kiểu rồi đóng gói vào `dist`.
+
+## Điện thoại yếu
+
+Máy cảm ứng dùng đường vẽ nhẹ: mô hình `Jade23-phone.glb` (94 nghìn tam giác thay vì 293 nghìn), vách trứng và mặt đường nướng sẵn thành ảnh, ảnh gia đình bản `-xs` vẽ riêng ở độ nét cao, video chỉ tải khi sắp tới. Có 4 mức chi tiết, tự đo lúc mở trang. `node tools/phone.mjs` giả lập máy Android yếu; thêm `http://127.0.0.1:5231/ cpu` để thử khi không có card đồ họa.

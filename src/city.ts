@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { hangCathedral, solidCathedral } from './cathedral'
 import { noise } from './glsl'
+import { bake } from './post'
 import { bulbMaterial, bulbUniforms, createBulbs, type Bulbs } from './lights'
 import type { Cues } from './timeline'
 
@@ -152,7 +153,7 @@ function buildTraffic(count: number, uniforms: ReturnType<typeof bulbUniforms>, 
 
 const billboard = /* glsl */`varying vec2 v;uniform vec2 size;void main(){v=uv*2.-1.;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);c.xy+=position.xy*size;gl_Position=projectionMatrix*c;}`
 
-export function createCity(scene: T.Scene, mobile: boolean) {
+export function createCity(scene: T.Scene, renderer: T.WebGLRenderer, mobile: boolean) {
   const city = new T.Group(); scene.add(city)
   const uniforms = bulbUniforms(), traffic = bulbUniforms()
   const bulbs = createBulbs()
@@ -214,7 +215,7 @@ export function createCity(scene: T.Scene, mobile: boolean) {
   haze.position.set(0, 24, -40); haze.renderOrder = -2; haze.frustumCulled = false; city.add(haze)
 
   const groundUniforms = { amount: { value: 0 }, time: uniforms.time, reveal: uniforms.reveal, limit: uniforms.limit }
-  const ground = new T.Mesh(new T.CircleGeometry(620, 72).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+  const asphalt = new T.ShaderMaterial({
     uniforms: groundUniforms, transparent: true, depthWrite: true,
     vertexShader: 'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: /* glsl */`${noise}
@@ -242,7 +243,30 @@ export function createCity(scene: T.Scene, mobile: boolean) {
      gl_FragColor=vec4(color,alpha*edge*amount);
      if(gl_FragColor.a<.004)discard;
     }`,
-  }))
+  })
+  const lightMap = (): T.ShaderMaterial => {
+    const brush = asphalt.clone()
+    Object.assign(brush, { blending: T.NoBlending, depthTest: false, depthWrite: false, side: T.DoubleSide })
+    brush.uniforms.amount.value = 1; brush.uniforms.reveal.value = brush.uniforms.limit.value = 1e4
+    brush.vertexShader = 'varying vec3 w;void main(){w=vec3(position.x*226.,0.,position.y*226.);gl_Position=vec4(position.xy,0.,1.);}'
+    const map = bake(renderer, new T.Mesh(new T.PlaneGeometry(2, 2), brush), 1024, 1024)
+    const speck = new T.DataTexture(Uint8Array.from({ length: 64 * 64 }, () => Math.random() * 255), 64, 64, T.RedFormat)
+    speck.wrapS = speck.wrapT = T.RepeatWrapping; speck.magFilter = T.LinearFilter; speck.minFilter = T.LinearMipmapLinearFilter
+    speck.generateMipmaps = true; speck.needsUpdate = true
+    return new T.ShaderMaterial({
+      uniforms: { ...groundUniforms, map: { value: map }, speck: { value: speck } }, transparent: true,
+      vertexShader: asphalt.vertexShader,
+      fragmentShader: /* glsl */`varying vec3 w;uniform sampler2D map,speck;uniform float amount,reveal,limit;
+      void main(){
+       vec4 c=texture2D(map,w.xz/452.+.5);
+       float grain=texture2D(speck,w.xz*.09).r;
+       float edge=1.-smoothstep(limit*.985,limit,length(w.xz));
+       gl_FragColor=vec4(c.rgb*(.42+.52*grain)*(.35+.65*smoothstep(0.,120.,reveal)),c.a*edge*amount);
+       if(gl_FragColor.a<.004)discard;
+      }`,
+    })
+  }
+  const ground = new T.Mesh(new T.CircleGeometry(mobile ? 226 : 620, 72).rotateX(-Math.PI / 2), mobile ? lightMap() : asphalt)
   ground.renderOrder = -1.5; city.add(ground)
 
   return {

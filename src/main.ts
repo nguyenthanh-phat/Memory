@@ -1,10 +1,6 @@
 import '@fontsource/old-standard-tt/400.css'
 import './style.css'
 import * as T from 'three'
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { createAtmosphere } from './atmosphere'
 import { createCity } from './city'
 import { byId } from './dom'
@@ -14,15 +10,30 @@ import { createMusic } from './music'
 import { createNavigation } from './navigation'
 import { phase } from './motion'
 import { createPhotos } from './photos'
+import { createFullPost, createLitePost, type Detail } from './post'
 import { InputMotion } from './scroll'
 import { libraryIndex, stations } from './story'
 import { createSwarm } from './swarm'
 import { createVault } from './vault'
 import { buildCamera, CLOSED, cues, ease, FIRST_MEMORY, LAST_MEMORY, scrollToStop, STOP_COUNT, stopToScroll, SWARM, totalLength, type View } from './timeline'
 
-const MOTION_KEY = 'jade23.motion'
+const MOTION_KEY = 'jade23.motion', LIGHTEST_KEY = 'jade23.lightest'
 const clamp = (x: number): number => Math.max(0, Math.min(1, x))
-const range = (): number => Math.max(1, document.body.scrollHeight - innerHeight)
+
+// Android hides its address bar while scrolling, which changes the window height
+// again and again. The scene keeps the tallest size and only follows the width.
+const viewport = { width: 1, height: 1, range: 1 }
+const measure = (): boolean => {
+  const touch = matchMedia('(pointer: coarse)').matches
+  if (touch && viewport.width === innerWidth && Math.abs(innerHeight - viewport.height) < 180) return false
+  const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;top:0;height:100lvh;width:0;visibility:hidden'
+  document.body.append(probe)
+  viewport.width = innerWidth; viewport.height = touch ? Math.max(innerHeight, probe.offsetHeight) : innerHeight
+  probe.remove()
+  viewport.range = Math.max(1, document.body.scrollHeight - viewport.height)
+  return true
+}
+const range = (): number => viewport.range
 const scrollProgress = (): number => clamp(scrollY / range())
 
 function readMotion(): boolean {
@@ -42,6 +53,7 @@ const fail = (error: unknown): void => {
 
 async function start(): Promise<void> {
   document.body.style.height = `${100 + totalLength * 100}svh`
+  measure()
   let reduced = readMotion(), current = 0
   const music = createMusic(), lightbox = createLightbox(active => music.duck(active))
 
@@ -92,52 +104,57 @@ async function start(): Promise<void> {
   // ---- renderer ----
   const canvas = byId('stage', HTMLCanvasElement)
   const mobile = Math.min(innerWidth, innerHeight) < 600 || matchMedia('(pointer: coarse)').matches
-  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' })
   renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1.06
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(36, 1, .8, 3400)
+  const overlay = mobile ? new T.Scene() : scene
+  // A phone that runs out of graphics memory drops the picture: start again, lighter.
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault()
+    if (sessionStorage.getItem(LIGHTEST_KEY)) return fail(new Error('WebGL context lost twice'))
+    sessionStorage.setItem(LIGHTEST_KEY, '1'); location.reload()
+  })
   const report = (message: string): void => console.error(message)
   const [egg] = await Promise.all([createEgg(scene, renderer, mobile), document.fonts.load('40px "Old Standard TT"')])
-  const city = createCity(scene, mobile), atmosphere = createAtmosphere(scene, mobile)
-  const vault = createVault(scene)
-  const photos = createPhotos(scene, renderer, report), swarm = createSwarm(scene, renderer, report)
+  const city = createCity(scene, renderer, mobile), atmosphere = createAtmosphere(scene, mobile)
+  const vault = createVault(scene, renderer, mobile)
+  const photos = createPhotos(overlay, renderer, mobile, report), swarm = createSwarm(scene, renderer, mobile, report)
 
   await Promise.all([photos.preload(), swarm.preload()])
 
-  // Detail levels, from a gaming GPU down to integrated graphics. The right one
-  // is measured behind the loading screen, never by stuttering in front of the viewer.
-  const levels = [
-    { ratio: mobile ? 1.6 : 1.65, samples: 4, bulbs: 1, mirror: 1024, bloom: 1 },
-    { ratio: 1.25, samples: 4, bulbs: .7, mirror: 512, bloom: .5 },
-    { ratio: 1, samples: 4, bulbs: .6, mirror: 384, bloom: .6 },
-    { ratio: .85, samples: 0, bulbs: .45, mirror: 0, bloom: .5 },
+  // Detail levels, from the strongest device to the weakest. The right one is
+  // measured behind the loading screen, never by stuttering in front of the viewer.
+  const levels: Detail[] = mobile ? [
+    { scene: 1.5, canvas: 2, samples: 4, bulbs: 1, mirror: 0, bloom: 1 },
+    { scene: 1.15, canvas: 2, samples: 4, bulbs: .75, mirror: 0, bloom: 1 },
+    { scene: .9, canvas: 1.6, samples: 4, bulbs: .55, mirror: 0, bloom: 1 },
+    { scene: .7, canvas: 1.4, samples: 0, bulbs: .45, mirror: 0, bloom: 1 },
+  ] : [
+    { scene: 1.65, canvas: 1.65, samples: 4, bulbs: 1, mirror: 1024, bloom: 1 },
+    { scene: 1.25, canvas: 1.25, samples: 4, bulbs: .7, mirror: 512, bloom: .5 },
+    { scene: 1, canvas: 1, samples: 4, bulbs: .6, mirror: 384, bloom: .6 },
+    { scene: .85, canvas: .85, samples: 0, bulbs: .45, mirror: 0, bloom: .5 },
   ]
-  let level = mobile ? 1 : 0, path = buildCamera(1), pixelRatio = 1, slow = 0
-  let composer: EffectComposer | null = null, bloom: UnrealBloomPass
+  const post = mobile ? createLitePost(renderer, scene, overlay, camera) : createFullPost(renderer, scene, camera)
+  let level = 0, path = buildCamera(1), pixelRatio = 1, slow = 0
   const resize = (): void => {
-    const width = innerWidth, height = innerHeight, detail = levels[level]
-    pixelRatio = Math.min(devicePixelRatio, detail.ratio)
-    renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false)
-    if (!composer) return
-    composer.setPixelRatio(pixelRatio); composer.setSize(width, height)
-    bloom.setSize(width * pixelRatio * detail.bloom, height * pixelRatio * detail.bloom)
+    const { width, height } = viewport, wanted = levels[level]
+    const detail = { ...wanted, scene: Math.min(devicePixelRatio, wanted.scene), canvas: Math.min(devicePixelRatio, wanted.canvas) }
+    pixelRatio = detail.scene
+    renderer.setPixelRatio(detail.canvas); renderer.setSize(width, height, false)
+    canvas.style.height = `${height}px`
+    post.configure(detail, width, height)
     camera.aspect = width / height; path = buildCamera(camera.aspect); photos.layout(path, camera.aspect)
   }
   const setLevel = (next: number): void => {
-    level = next
-    composer?.passes.forEach(pass => pass.dispose()); composer?.dispose()
-    const detail = levels[level]
-    composer = new EffectComposer(renderer, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: detail.samples }))
-    bloom = new UnrealBloomPass(new T.Vector2(1, 1), .5, .62, .92)
-    composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass())
-    city.setDetail(detail.bulbs); egg.setMirror(detail.mirror)
-    resize()
+    level = next; city.setDetail(levels[level].bulbs); egg.setMirror(levels[level].mirror); resize()
   }
-  addEventListener('resize', resize)
+  addEventListener('resize', () => { if (measure()) resize() })
 
   // ---- pointer: gentle parallax and picking ----
   const pointer = new T.Vector2(), sway = new T.Vector2(), press = new T.Vector2()
   const pick = (event: MouseEvent): number => {
-    pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2)
+    pointer.set(event.clientX / viewport.width * 2 - 1, 1 - event.clientY / viewport.height * 2)
     const memory = photos.hit(pointer, camera)
     if (memory >= 0) return memory
     const photo = swarm.hit(pointer, camera)
@@ -155,7 +172,7 @@ async function start(): Promise<void> {
   const motion = new InputMotion(scrollProgress())
   const view: View = { position: new T.Vector3(), quaternion: new T.Quaternion(), fov: 36, shiftX: 0, shiftY: 0 }
   const nudge = new T.Quaternion(), euler = new T.Euler()
-  let before = 0, lastStop = 0
+  let before = 0, lastStop = 0, restless = 0, painted = 0
   const advanceFilm = (seconds: number): void => {
     if (film.from >= STOP_COUNT - 1) return setFilm(false)
     film.elapsed += seconds
@@ -179,16 +196,15 @@ async function start(): Promise<void> {
     camera.position.x += (sway.x * 9 * scale ** 3 + Math.sin(time * .31) * .05) * calm
     camera.position.y += Math.sin(time * .43) * .03 * calm
     camera.fov = view.fov
-    camera.setViewOffset(innerWidth, innerHeight, -view.shiftX * innerWidth, view.shiftY * innerHeight, innerWidth, innerHeight)
+    camera.setViewOffset(viewport.width, viewport.height, -view.shiftX * viewport.width, view.shiftY * viewport.height, viewport.width, viewport.height)
     camera.updateMatrixWorld()
-    const pixels = innerHeight * pixelRatio / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))
+    const pixels = viewport.height * pixelRatio / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))
 
     const rotation = egg.update(s, cue, time, ending, camera)
     city.update(cue, time, rotation, pixels, pixelRatio)
     atmosphere.update(cue, time, camera, pixels, pixelRatio)
     photos.update(s, camera); swarm.update(cue, time, camera.aspect < .8); vault.update(cue, time)
-    bloom.strength = T.MathUtils.lerp(.3, .5, cue.inside)
-    composer?.render()
+    post.render(T.MathUtils.lerp(.3, .5, cue.inside))
   }
   const draw = (now: number): void => {
     requestAnimationFrame(draw)
@@ -205,23 +221,36 @@ async function start(): Promise<void> {
     const smoothed = motion.sample(scrollProgress(), now, false)
     const s = ease(film.on ? film.stop : scrollToStop(smoothed))
     current = navigation.update(s); back.disabled = current === 0; next.disabled = current === CLOSED
+    // Nothing moves except twinkling lights: half the frames save heat and battery.
+    if (Math.abs(s - lastStop) > 1e-5) restless = now
+    if (mobile && now - restless > 500 && now - painted < 30) return
+    const passed = now - painted; painted = now
     // The bell rings as the egg opens and again as it closes.
     for (const mark of [1.4, SWARM + .9]) if (lastStop < mark && s >= mark && s - lastStop < .5) music.bell()
     lastStop = s
-    render(s, reduced ? 0 : now * .001, elapsed)
+    render(s, reduced ? 0 : now * .001, passed)
   }
 
   // Visit every kind of scene once, so all shaders and buffers are ready.
   const pixel = new Uint8Array(4), gl = renderer.getContext()
+  const finish = (): void => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  const rounds = mobile ? 2 : 4, budget = mobile ? 14 : 11
   const cost = (s: number): number => {
-    render(s, 0, 16); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    render(s, 0, 16); finish()
     const from = performance.now()
-    for (let i = 0; i < 4; i++) { render(s, i * .02, 16); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel) }
-    return (performance.now() - from) / 4
+    for (let i = 0; i < rounds; i++) { render(s, i * .02, 16); finish() }
+    return (performance.now() - from) / rounds
   }
-  setLevel(level)
-  for (const s of [0, 1.7, 2.2, 2.6, 2.95, 4, 7, 11, LAST_MEMORY + .2, LAST_MEMORY + .6, SWARM, SWARM + .3, SWARM + .7]) render(s, 0, 16)
-  while (level < levels.length - 1 && Math.max(...[.6, 1.9, 2.6, 5, 11, SWARM].map(cost)) > (mobile ? 15 : 11)) setLevel(level + 1)
+  const breathe = (): Promise<void> => new Promise(resolve => setTimeout(resolve))
+  setLevel(mobile && sessionStorage.getItem(LIGHTEST_KEY) ? levels.length - 1 : 0)
+  for (const s of [0, 1.7, 2.2, 2.6, 2.95, 4, 7, 11, LAST_MEMORY + .2, LAST_MEMORY + .6, SWARM, SWARM + .3, SWARM + .7]) { render(s, 0, 16); await breathe() }
+  const scenes = mobile ? [.8, 2.55, 9] : [.6, 1.9, 2.6, 5, 11, SWARM]
+  while (level < levels.length - 1) {
+    const worst = Math.max(...scenes.map(cost)); await breathe()
+    if (worst <= budget) break
+    // Far too slow: skip a step instead of measuring every one of them.
+    setLevel(Math.min(levels.length - 1, level + (worst > budget * 2.2 ? 2 : 1)))
+  }
   document.documentElement.dataset.detail = String(level)
   loadScreen.classList.add('done')
   requestAnimationFrame(draw)

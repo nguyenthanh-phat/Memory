@@ -41,7 +41,7 @@ def main() -> None:
             continue
         pixels = np.asarray(load_srgb(path))
         image = Image.fromarray(enhance(pixels, RECIPES.get(number, Recipe()), PEOPLE.get(number)))
-        for suffix, limit, quality in (("", 1920, 90), ("-sm", 1024, 86)):
+        for suffix, limit, quality in (("", 1920, 90), ("-sm", 1024, 86), ("-xs", 720, 82)):
             target = OUT / f"{number}{suffix}.webp"
             copy = image.copy()
             copy.thumbnail((limit, limit), Image.Resampling.LANCZOS)
@@ -62,6 +62,7 @@ def main() -> None:
             "w": size[0] / ATLAS_WIDTH, "h": size[1] / ATLAS_HEIGHT,
         })
     atlas.save(OUT / "atlas.webp", quality=84, method=6)
+    atlas.resize((ATLAS_WIDTH // 2, ATLAS_HEIGHT // 2), Image.Resampling.LANCZOS).save(OUT / "atlas-xs.webp", quality=80, method=6)
     (ROOT / "src" / "atlas.json").write_text(json.dumps(rects, indent=1), encoding="utf-8")
     print(f"{len(rects)} photos, {tall_count} tall, {wide_count} wide")
 

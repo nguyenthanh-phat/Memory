@@ -72,7 +72,7 @@ const diamondShader = (uniforms: Record<string, T.IUniform>): T.ShaderMaterial =
 export async function createEgg(scene: T.Scene, renderer: T.WebGLRenderer, mobile: boolean) {
   scene.environment = studio(renderer); scene.environmentIntensity = 1
   const draco = new DRACOLoader().setDecoderPath(asset('draco/'))
-  const model = await new GLTFLoader().setDRACOLoader(draco).loadAsync(asset('Jade23.glb'))
+  const model = await new GLTFLoader().setDRACOLoader(draco).loadAsync(asset(mobile ? 'Jade23-phone.glb' : 'Jade23.glb'))
   draco.dispose()
   const root = model.scene, rig = new T.Group()
   rig.scale.setScalar(EGG_SCALE); rig.position.y = EGG_DROP; rig.add(root); scene.add(rig)
@@ -86,8 +86,14 @@ export async function createEgg(scene: T.Scene, renderer: T.WebGLRenderer, mobil
   const still = { value: 0 }
   // Only the small golden church melts into bulbs; the shell itself is untouched.
   const erode = <M extends T.Material>(material: M, melts: boolean): M => {
+    if (!melts) {
+      material.onBeforeCompile = shader => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight=min(outgoingLight,vec3(3.2));\n#include <opaque_fragment>')
+      }
+      return material
+    }
     material.onBeforeCompile = shader => {
-      shader.uniforms.dissolve = melts ? dissolve : still
+      shader.uniforms.dissolve = dissolve
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vErode;')
         .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 erodeAt=vec4(transformed,1.);
@@ -109,14 +115,18 @@ export async function createEgg(scene: T.Scene, renderer: T.WebGLRenderer, mobil
     return material
   }
 
-  const petals: { material: T.MeshPhysicalMaterial; base: number }[] = []
+  const petals: { material: T.MeshStandardMaterial; base: number }[] = []
   const diamond = diamondShader({ dissolve: still, time }), cache = new Map<string, T.Material>()
   const upgrade = (source: T.MeshStandardMaterial, melts: boolean): T.Material => {
     const name = source.name + (melts ? ' church' : ''), known = cache.get(name)
     if (known) return known
-    const make = (options: T.MeshPhysicalMaterialParameters): T.MeshPhysicalMaterial =>
-      new T.MeshPhysicalMaterial({ color: source.color, metalness: source.metalness, roughness: source.roughness, map: source.map, side: source.side, ...options })
-    const gem = (color: string, glow: number): T.MeshPhysicalMaterial => {
+    // Phones skip the clear-coat layer, which costs a second full lighting pass.
+    const make = ({ clearcoat, clearcoatRoughness, specularIntensity, ...options }: T.MeshPhysicalMaterialParameters): T.MeshStandardMaterial => {
+      const common = { color: source.color, metalness: source.metalness, roughness: source.roughness, map: source.map, side: source.side, ...options }
+      return mobile ? new T.MeshStandardMaterial({ ...common, roughness: Math.min(common.roughness, clearcoat ? .2 : 1) })
+        : new T.MeshPhysicalMaterial({ ...common, clearcoat: clearcoat ?? 0, clearcoatRoughness: clearcoatRoughness ?? 0, specularIntensity: specularIntensity ?? 1 })
+    }
+    const gem = (color: string, glow: number): T.MeshStandardMaterial => {
       const material = make({ color: new T.Color(color), emissive: new T.Color(color), emissiveIntensity: glow, metalness: .35, roughness: .12, clearcoat: 1, clearcoatRoughness: .03, flatShading: true })
       petals.push({ material, base: glow }); return material
     }
@@ -160,6 +170,15 @@ export async function createEgg(scene: T.Scene, renderer: T.WebGLRenderer, mobil
   }))
   glow.position.set(0, 14, 40); scene.add(glow)
 
+  // Phones get a soft pool of light instead of a true mirror, which would draw the egg twice.
+  const pool = new T.Mesh(new T.CircleGeometry(330, 48).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+    uniforms: { amount: { value: 1 } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 p;uniform float amount;void main(){float r=length(p);float base=smoothstep(30.,40.,r);
+     vec3 c=vec3(.15,.075,.02)*exp(-max(r-38.,0.)*.055)*base+vec3(.010,.022,.018)*exp(-r*r/9000.);
+     gl_FragColor=vec4(c,amount*(1.-smoothstep(30.,330.,r)*.98));}`,
+  }))
+  pool.position.y = EGG_DROP; pool.renderOrder = -6; pool.visible = mobile; scene.add(pool)
   // Black polished table under the egg.
   const table = new Reflector(new T.CircleGeometry(420, 80), {
     textureWidth: mobile ? 384 : 1024, textureHeight: mobile ? 384 : 1024, multisample: 0,
@@ -195,7 +214,8 @@ export async function createEgg(scene: T.Scene, renderer: T.WebGLRenderer, mobil
       // Fully inside, the vault replaces the shell and the model can rest.
       rig.visible = cue.vault < .999
       rig.scale.setScalar(cue.shellScale); rig.position.y = -FLOOR * cue.shellScale; rig.rotation.y = rotation
-      table.position.y = rig.position.y
+      table.position.y = pool.position.y = rig.position.y
+      pool.visible = mobile && cue.inside < .3; pool.material.uniforms.amount.value = 1 - phase(cue.inside, 0, .3)
       table.visible = mirrored && cue.inside < .3
       tableMaterial.uniforms.amount.value = 1 - phase(cue.inside, 0, .3)
       scene.environmentIntensity = 1 - .72 * cue.inside

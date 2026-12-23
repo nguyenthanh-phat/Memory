@@ -9,7 +9,7 @@ import { wallRadius } from './vault'
 // the walk, spiral out of the open egg at the end, then return inside it.
 const WALL_Y = 50, WALL_H = 46
 
-export function createSwarm(scene: T.Scene, renderer: T.WebGLRenderer, onError: (message: string) => void) {
+export function createSwarm(scene: T.Scene, renderer: T.WebGLRenderer, lite: boolean, onError: (message: string) => void) {
   const count = atlas.length, geometry = new T.PlaneGeometry(1, 1)
   geometry.setAttribute('rect', new T.InstancedBufferAttribute(new Float32Array(atlas.flatMap(({ u, v, w, h }) => [u, v, w, h])), 4))
   const fade = new T.InstancedBufferAttribute(new Float32Array(count), 1); geometry.setAttribute('fade', fade)
@@ -34,7 +34,7 @@ export function createSwarm(scene: T.Scene, renderer: T.WebGLRenderer, onError: 
   return {
     async preload(): Promise<void> {
       try {
-        const texture = await new T.TextureLoader().loadAsync(asset('memories/atlas.webp'))
+        const texture = await new T.TextureLoader().loadAsync(asset(lite ? 'memories/atlas-xs.webp' : 'memories/atlas.webp'))
         texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 8
         renderer.initTexture(texture); uniforms.map.value = texture
       } catch { onError('Không tải được bộ ảnh cuối.') }

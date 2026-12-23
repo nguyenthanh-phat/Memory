@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { noise } from './glsl'
 import { eggRadius } from './egg'
+import { bake } from './post'
 import { EGG_SCALE, INNER_SCALE, type Cues } from './timeline'
 
 // The inside of the closed egg: night-blue enamel, gold ribs that meet at the
@@ -8,13 +9,13 @@ import { EGG_SCALE, INNER_SCALE, type Cues } from './timeline'
 const GROWTH = INNER_SCALE / EGG_SCALE
 export const wallRadius = (y: number): number => eggRadius(y / GROWTH) * GROWTH * .96
 
-export function createVault(scene: T.Scene) {
+export function createVault(scene: T.Scene, renderer: T.WebGLRenderer, lite: boolean) {
   const profile = Array.from({ length: 72 }, (_, i) => {
-    const f = i / 71, y = T.MathUtils.lerp(-40, 93.7 * GROWTH * .985, 1 - (1 - f) ** 1.6)
+    const f = i / 71, y = T.MathUtils.lerp(-40, 93.7 * GROWTH * .985, lite ? f ** 1.6 : 1 - (1 - f) ** 1.6)
     return new T.Vector2(Math.max(.01, wallRadius(y)), y)
   })
   const uniforms = { alpha: { value: 0 }, time: { value: 0 }, lit: { value: 1 } }
-  const shell = new T.Mesh(new T.LatheGeometry(profile, 128), new T.ShaderMaterial({
+  const painted = new T.ShaderMaterial({
     uniforms, side: T.BackSide, transparent: true,
     vertexShader: 'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: /* glsl */`${noise}
@@ -78,7 +79,31 @@ export function createVault(scene: T.Scene) {
      c+=(hash12(gl_FragCoord.xy)-.5)*.006;
      gl_FragColor=vec4(max(c,0.),alpha);
     }`,
-  }))
+  })
+  // The ornament repeats every quarter turn, so one quarter is painted into a
+  // texture and the phone only looks it up.
+  const quarter = (): T.ShaderMaterial => {
+    const rows = profile.length, columns = 33, position: number[] = [], place: number[] = [], index: number[] = []
+    profile.forEach(({ x: radius, y }, j) => {
+      for (let i = 0; i < columns; i++) {
+        const u = i / (columns - 1), a = (u - .5) * Math.PI / 2
+        position.push(Math.sin(a) * radius, y, -Math.cos(a) * radius); place.push(u * 2 - 1, j / (rows - 1) * 2 - 1)
+        if (i && j) { const k = j * columns + i; index.push(k - columns - 1, k - columns, k, k - columns - 1, k, k - 1) }
+      }
+    })
+    const sheet = new T.BufferGeometry(); sheet.setIndex(index)
+    sheet.setAttribute('position', new T.Float32BufferAttribute(position, 3)); sheet.setAttribute('place', new T.Float32BufferAttribute(place, 2))
+    const brush = painted.clone(); brush.uniforms.alpha.value = 1; brush.uniforms.time.value = 2
+    brush.side = T.DoubleSide; brush.blending = T.NoBlending; brush.depthTest = false
+    brush.vertexShader = 'attribute vec2 place;varying vec3 w;void main(){w=position;gl_Position=vec4(place,0.,1.);}'
+    const map = bake(renderer, new T.Mesh(sheet, brush), 1024, 2048)
+    return new T.ShaderMaterial({
+      uniforms: { map: { value: map }, alpha: uniforms.alpha }, side: T.BackSide, transparent: true,
+      vertexShader: 'varying vec2 v;void main(){v=vec2(2.5-4.*uv.x,uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'varying vec2 v;uniform sampler2D map;uniform float alpha;void main(){gl_FragColor=vec4(texture2D(map,v).rgb,alpha);}',
+    })
+  }
+  const shell = new T.Mesh(new T.LatheGeometry(profile, lite ? 72 : 128), lite ? quarter() : painted)
   shell.renderOrder = -10; shell.frustumCulled = false; scene.add(shell)
   // Closes the vault below the street, where only reflections are visible.
   const base = new T.Mesh(new T.CircleGeometry(230, 64).rotateX(-Math.PI / 2), new T.ShaderMaterial({

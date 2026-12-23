@@ -29,14 +29,16 @@ export function createLightbox(onSound: (videoPlaying: boolean) => void) {
     if (!dialog.open) dialog.showModal()
     if (id === 'night') {
       const movie = create('video', media)
-      Object.assign(movie, { controls: true, playsInline: true, poster: mediaUrl('night', true), src: asset('memories/night.mp4') })
+      Object.assign(movie, { controls: true, playsInline: true, poster: mediaUrl('night', 'small'), src: asset('memories/night.mp4') })
       movie.onplay = () => onSound(true)
       movie.onpause = () => { if (movie.isConnected) onSound(false) }
       movie.play().catch(() => { /* the visible controls remain available */ })
       return
     }
     const image = create('img', media)
-    image.alt = caption || `Ảnh ${id}`; image.draggable = false; image.src = mediaUrl(id)
+    image.alt = caption || `Ảnh ${id}`; image.draggable = false; image.decoding = 'async'; image.src = mediaUrl(id)
+    // The size already in the cache shows at once while the large one arrives.
+    if (!image.complete) image.style.background = `center/contain no-repeat url(${mediaUrl(id, 'tiny')})`
     image.onclick = event => {
       if (dragged) return
       const box = image.getBoundingClientRect()

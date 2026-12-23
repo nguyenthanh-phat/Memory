@@ -15,13 +15,20 @@ const pictureFragment = /* glsl */`
   void main(){
    vec2 uv=mirror>.5?vec2(v.x+.004*sin(v.y*120.),v.y):v;
    vec2 id=floor(uv*cells),local=fract(uv*cells)-.5;
-   vec3 sharp=pick(uv),coarse=pick((id+.5)/cells);
+   vec3 sharp=pick(uv);
+   if(develop>=1.&&mirror<.5){gl_FragColor=vec4(sharp*.94,opacity);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    return;}
+   vec3 coarse=pick((id+.5)/cells);
    float bulb=exp(-dot(local,local)*16.);
    float sweep=smoothstep(0.,.32,develop*1.32-(1.-uv.y)*.62-fract(sin(dot(id,vec2(12.98,78.23)))*43758.5)*.38);
    vec3 color=mix(coarse*bulb*2.1,sharp*.94,sweep);
    float alpha=mix(max(bulb*.9,.3),1.,sweep)*opacity;
    if(mirror>.5)alpha*=.34*pow(1.-uv.y,2.5);
    gl_FragColor=vec4(color,alpha);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
   }`
 // A jeweller's frame: bevelled gold, a fine inner thread and a cabochon on top,
 // after the folding miniatures hidden inside imperial Easter eggs.
@@ -45,6 +52,8 @@ const frameFragment = /* glsl */`
    color=mix(color,gem*(.55+2.2*exp(-stone*stone*420.))+glint*1.2,jewel);
    float back=1.-smoothstep(0.,aa,d);
    gl_FragColor=vec4(color,max(max(solid,back*.96),halo*.3)*opacity);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
   }`
 
 type Quad = T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
@@ -65,11 +74,11 @@ export function arrange(ratios: number[], width: number, height: number): { x: n
   })
 }
 
-export function createPhotos(scene: T.Scene, renderer: T.WebGLRenderer, onError: (message: string) => void) {
+export function createPhotos(scene: T.Scene, renderer: T.WebGLRenderer, lite: boolean, onError: (message: string) => void) {
   const plane = new T.PlaneGeometry(1, 1), loader = new T.TextureLoader()
   const blank = new T.DataTexture(new Uint8Array([8, 12, 20, 255]), 1, 1); blank.needsUpdate = true
   const video = document.createElement('video')
-  Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'auto', src: asset('memories/night.mp4') })
+  Object.assign(video, { muted: true, loop: true, playsInline: true, preload: lite ? 'none' : 'auto', src: asset('memories/night.mp4') })
   const film = new T.VideoTexture(video); film.colorSpace = T.SRGBColorSpace
   const gems = ['#0a9a5c', '#c4102f', '#1b3be0', '#ff9d12', '#09a897'].map(hex => new T.Color(hex))
 
@@ -89,7 +98,7 @@ export function createPhotos(scene: T.Scene, renderer: T.WebGLRenderer, onError:
       size: { value: new T.Vector2(1, 1) }, opacity: { value: 0 }, gem: { value: gems[(station + order) % gems.length] },
       aura: { value: new T.Color(station >= 4 && station <= 6 ? '#d9a455' : '#4a62e8') },
     }, 11)
-    frame.position.z = -.02; group.add(frame, picture, mirror)
+    frame.position.z = -.02; group.add(frame, picture); if (!lite) group.add(mirror)
     return { id, station, order, count: photos.length, group, picture, mirror, frame, ratio, home: new T.Quaternion(), lean: 0 }
   }))
 
@@ -100,8 +109,8 @@ export function createPhotos(scene: T.Scene, renderer: T.WebGLRenderer, onError:
   const preload = async (): Promise<void> => {
     await Promise.all(panels.map(async panel => {
       try {
-        const texture = await loader.loadAsync(mediaUrl(panel.id, true))
-        texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 8
+        const texture = await loader.loadAsync(mediaUrl(panel.id, lite ? 'tiny' : 'small'))
+        texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = lite ? 2 : 8
         renderer.initTexture(texture); assign(panel, texture)
       } catch { onError(`Không tải được ảnh ${panel.id}.`) }
     }))
@@ -159,6 +168,8 @@ export function createPhotos(scene: T.Scene, renderer: T.WebGLRenderer, onError:
         panel.frame.material.uniforms.opacity.value = opacity
       }
       const wanted = !!cinema && Math.abs(s - FIRST_MEMORY - cinema.station) < .7 && !document.querySelector('dialog[open]')
+      // On phones the video is fetched one stop ahead instead of at the start.
+      if (cinema && video.preload === 'none' && Math.abs(s - FIRST_MEMORY - cinema.station) < 1.6) { video.preload = 'auto'; video.load() }
       if (wanted === filmPlaying) return
       filmPlaying = wanted
       if (wanted) void roll(); else video.pause()
