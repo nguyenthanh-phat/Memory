@@ -8,7 +8,7 @@ export const title = 'Kỷ niệm ở Nhà\u00a0thờ\u00a0Đức\u00a0Bà'
 export interface Station { name: string; photos: MediaId[]; startsGroup?: boolean }
 
 // The walk inside the egg. Photos keep their number in the original folder
-// (27 and 28 are left out: a passer-by covers the picture). They and the video
+// (24 to 28 are left out: blurred, or covered by a passer-by). They and the video
 // belong to the place they were taken; `name` is read by screen readers only.
 export const stations: Station[] = [
   { name: 'Nhà thờ nhìn từ phía xa', photos: [32, 33], startsGroup: true },
@@ -19,7 +19,6 @@ export const stations: Station[] = [
   { name: 'Đồng hồ Bưu điện', photos: [11, 12, 13] },
   { name: 'Trước Bưu điện', photos: [14, 15, 16, 17] },
   { name: 'Má dưới ánh sao', photos: [21, 22, 23], startsGroup: true },
-  { name: 'Dưới những dây đèn', photos: [24, 25, 26] },
   { name: 'Ba và má dưới ngôi sao', photos: [29, 30] },
   { name: 'Bên hông nhà thờ', photos: [1, 2, 3], startsGroup: true },
   { name: 'Ba và má', photos: [4, 5, 6] },

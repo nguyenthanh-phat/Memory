@@ -28,7 +28,7 @@ Trang mở ở http://127.0.0.1:5231/
 | `vault.ts` | Lòng trứng dát vàng, cửa kính hoa hồng |
 | `cathedral.ts`, `lights.ts` | Nhà thờ LED, shader của từng bóng đèn |
 | `city.ts`, `atmosphere.ts` | Bưu điện, xe cộ, mặt đường ướt, bầu trời |
-| `photos.ts`, `swarm.ts` | Ảnh trong cảnh, 36 ảnh treo trên vách và bay ra khỏi trứng |
+| `photos.ts`, `swarm.ts` | Ảnh trong cảnh, 33 ảnh treo trên vách và bay ra khỏi trứng |
 | `music.ts` | Bản "Silent Night" (Gruber, 1818, phạm vi công cộng) tổng hợp trực tiếp |
 | `navigation.ts`, `lightbox.ts` | Tiêu đề, thanh chuyển cảnh, xem ảnh lớn |
 

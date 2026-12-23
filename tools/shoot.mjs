@@ -12,7 +12,7 @@ try {
   page.on('console', message => { if (['error', 'warning'].includes(message.type())) console.log(message.type(), message.text().slice(0, 1500)) })
   await page.goto('http://127.0.0.1:5231/')
   await page.waitForFunction(() => document.querySelector('#load').matches('.done,.failed'), null, { timeout: 60000 })
-  const lengths = [1.48, 2.52, 3.4, ...Array(13).fill(.98), 3, 2.8], total = lengths.reduce((a, b) => a + b)
+  const lengths = [1.48, 2.52, 3.4, ...Array(12).fill(.98), 3, 2.8], total = lengths.reduce((a, b) => a + b)
   const shots = []
   for (const stop of list.split(',').map(Number)) {
     const i = Math.min(Math.floor(stop), lengths.length - 1)

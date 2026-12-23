@@ -13,8 +13,8 @@ from enhance_photos import PEOPLE, RECIPES, Recipe, enhance
 from PIL import Image, ImageCms, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
-# Somebody walked in front of the lens in these two.
-SKIPPED = {27, 28}
+# 24 to 26 are blurred by camera shake; somebody covers the lens in 27 and 28.
+SKIPPED = {24, 25, 26, 27, 28}
 OUT = ROOT / "public" / "memories"
 ATLAS_WIDTH, ATLAS_HEIGHT = 2048, 2560
 TALL, WIDE = (222, 488), (505, 230)

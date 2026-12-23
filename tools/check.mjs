@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
-const lengths = [1.48, 2.52, 3.4, ...Array(13).fill(.98), 3, 2.8], total = lengths.reduce((a, b) => a + b)
+const lengths = [1.48, 2.52, 3.4, ...Array(12).fill(.98), 3, 2.8], total = lengths.reduce((a, b) => a + b)
 const progressOf = stop => lengths.slice(0, stop).reduce((a, b) => a + b, 0) / total
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
 try {
@@ -22,7 +22,7 @@ try {
     }
 
     // Every memory opens at full size by tapping the picture in the scene.
-    for (let stop = 3; stop <= 16; stop++) {
+    for (let stop = 3; stop <= 15; stop++) {
       await jump(stop)
       const portrait = width / height < .8
       await page.mouse.click(width * (portrait ? stop === 6 ? .73 : .27 : .88), height * (portrait ? .45 : .42))
@@ -33,7 +33,7 @@ try {
     }
 
     // Swarm, lightbox paging and zoom.
-    await jump(17); await page.waitForTimeout(1200)
+    await jump(16); await page.waitForTimeout(1200)
     for (let i = 0; i < 60 && !await page.locator('dialog[open]').count(); i++)
       await page.mouse.click(width * (.15 + .7 * (i * .618 % 1)), height * (.2 + .6 * (i * .414 % 1)))
     await page.locator('dialog[open]').waitFor()
@@ -44,14 +44,14 @@ try {
     }
     await page.locator('#dismiss').click()
 
-    // All 36 photos and the video are part of the walk.
+    // All 33 photos and the video are part of the walk.
     const shown = new Set()
     await jump(3); await page.keyboard.press('Enter'); await page.locator('dialog[open]').waitFor()
-    for (let i = 0; i < 37; i++) {
+    for (let i = 0; i < 34; i++) {
       shown.add(await page.evaluate(() => { const item = document.querySelector('#media > *'); return new URL(item.src).pathname }))
       await page.keyboard.press('ArrowRight')
     }
-    assert.equal(shown.size, 37); await page.keyboard.press('Escape')
+    assert.equal(shown.size, 34); await page.keyboard.press('Escape')
 
     // The title is the only text, and it leaves with the first scroll.
     await jump(0); await page.waitForTimeout(700)
