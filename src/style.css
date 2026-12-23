@@ -1,0 +1,56 @@
+:root{--gold:#efc987;--ivory:#fdf3dc;--pad:clamp(22px,6.2vw,112px)}
+*{box-sizing:border-box}
+html{background:#020605;scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+body{margin:0;color:var(--ivory);font:400 18px/1.55 "Old Standard TT",Georgia,serif;-webkit-font-smoothing:antialiased}
+main{position:fixed;inset:0;overflow:hidden}
+#stage{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y pinch-zoom}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+
+#title{position:absolute;left:var(--pad);top:50%;translate:0 -50%;width:min(9em,46vw);margin:0;font-weight:400;font-size:clamp(38px,5vw,86px);line-height:1.1;letter-spacing:-.012em;text-wrap:balance;text-shadow:0 1px 14px #000a;pointer-events:none}
+
+header{position:absolute;z-index:3;top:max(18px,env(safe-area-inset-top));right:clamp(12px,2.6vw,42px);display:flex;gap:2px}
+header button,footer>button{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;color:var(--gold);transition:color .2s,background .2s}
+header button:hover,footer>button:hover{color:#fff;background:#ffffff14}
+[aria-pressed=false] .on,[aria-pressed=true] .off{display:none}
+#film .off{fill:currentColor;stroke:none}
+footer{position:absolute;z-index:3;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:4px}
+footer>button:disabled{opacity:.25;cursor:default;background:none}
+nav{display:flex;align-items:center}
+nav button{width:20px;height:40px;display:grid;place-items:center}
+nav button::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--ivory);opacity:.42;transition:width .35s,opacity .35s,background .35s}
+nav button:hover::before{opacity:.9}
+nav button.gap{margin-left:13px}
+nav button.current::before{width:18px;border-radius:3px;background:var(--gold);opacity:1}
+
+#load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:#020605;color:var(--gold);transition:opacity .9s,visibility .9s}
+#load.done{opacity:0;visibility:hidden;pointer-events:none}
+#load i{width:34px;height:46px;border:1px solid #efc98755;border-top-color:var(--gold);border-radius:50%/60% 60% 40% 40%;animation:sway 1.8s ease-in-out infinite;transform-origin:50% 90%}
+#load.failed i{display:none}
+@keyframes sway{0%,100%{rotate:-9deg}50%{rotate:9deg}}
+
+dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#030608f7;color:var(--ivory);overflow:hidden}
+html:has(dialog[open]){overflow:hidden}
+#media{position:absolute;inset:0;display:grid;place-items:center}
+#media>*{max-width:86vw;max-height:94dvh;object-fit:contain}
+#media img{cursor:zoom-in}
+#media.zoomed{display:flex;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+#media.zoomed img{max-width:none;max-height:none;flex:none;margin:auto;cursor:grab;user-select:none}
+dialog button{position:absolute;z-index:2;width:50px;height:50px;display:grid;place-items:center;border-radius:50%;background:#0c1512cc;color:var(--gold)}
+dialog button:hover{background:#1c2b24;color:#fff}
+#previous{left:2.5vw;top:calc(50% - 25px)}
+#following{right:2.5vw;top:calc(50% - 25px)}
+#dismiss{right:2.5vw;top:20px}
+
+@media(max-aspect-ratio:4/5){
+  #title{left:24px;right:24px;width:auto;top:auto;translate:none;bottom:calc(92px + env(safe-area-inset-bottom));font-size:clamp(34px,10vw,64px);text-align:center}
+  nav button{width:13px}
+  nav button.gap{margin-left:6px}
+  nav button.current::before{width:12px}
+  nav button::before{width:4px;height:4px}
+  #media>*{max-width:96vw;max-height:82dvh}
+  #previous,#following{top:auto;bottom:20px}
+}
+@media(prefers-reduced-motion:reduce){#load i{animation:none}}
